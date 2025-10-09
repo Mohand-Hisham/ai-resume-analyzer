@@ -19,12 +19,12 @@ const Resume = () => {
   const { id } = useParams();
   useEffect(() => {
     if (!isLoading && !auth.isAuthenticated)
-      navigate(`/auth?next=/resume/${id}`);
+      navigate(`/auth?next=/resume/"${id}`);
   }, [isLoading]);
 
   useEffect(() => {
     const loadResume = async () => {
-      const resume = await kv.get(`resume:${id}`);
+      const resume = await kv.get(`resume${id}`);
       if (!resume) return;
       const data = JSON.parse(resume);
       const resumeBlob = await fs.read(data.resumePath);
@@ -68,8 +68,8 @@ const Resume = () => {
             <div className="flex flex-col gap-8 fade-in animate-in duration-1000">
               <Summary feedback={feedback} />
               <ATS
-                ATS={feedback.ATS.score || 0}
-                suggestion={feedback.ATS.tips || []}
+                score={feedback.ATS.score || 0}
+                suggestions={feedback.ATS.tips || []}
               />
               <Details feedback={feedback} />
             </div>
