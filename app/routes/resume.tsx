@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { usePuterStore } from "~/lib/puter";
 import ATS from "~/components/ATS";
 import Details from "~/components/Details";
-import Summary from "~/components/summary";
+import Summary from "~/components/summary.tsx";
 export const meta = () => [
   { title: "Resumind | Review" },
   { name: "description", content: "Detailed overview of your resume" },
