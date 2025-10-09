@@ -59,10 +59,10 @@ const Upload = () => {
         ? feedback.message.content
         : feedback.message.content[0].text;
     data.feedback = JSON.parse(feedbackText);
-    await kv.set(`resume${uuid}`, JSON.stringify(data));
+    await kv.set(`resume:${uuid}`, JSON.stringify(data));
     setStatusText("Analysis compelete redirecting....");
     console.log(data);
-    console.log(feedbackText);
+    navigate(`/resume/${uuid}`);
   };
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
