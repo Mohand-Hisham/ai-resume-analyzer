@@ -1,5 +1,4 @@
 import type { DocumentInfo } from "./types";
-import { puter } from "./puter";
 
 export interface Segment {
   x: number;
@@ -58,7 +57,19 @@ async function loadPdfJs() {
   return lib;
 }
 
-async function readPdf(file: File): Promise<{ info: DocumentInfo; image: File | null }> {
+/** A small picture of the page for the report, well under the 1 MB record limit. */
+function shrink(page: HTMLCanvasElement): string {
+  const small = document.createElement("canvas");
+  small.width = 800;
+  small.height = Math.min(2400, Math.round((800 * page.height) / page.width));
+  const ctx = small.getContext("2d");
+  if (!ctx) return "";
+  ctx.drawImage(page, 0, 0, small.width, small.height);
+  const url = small.toDataURL("image/jpeg", 0.75);
+  return url.length < 900_000 ? url : "";
+}
+
+async function readPdf(file: File): Promise<{ info: DocumentInfo; image: string }> {
   const lib = await loadPdfJs();
   const task = lib.getDocument({ data: await file.arrayBuffer() });
   const pdf = await task.promise;
@@ -66,7 +77,8 @@ async function readPdf(file: File): Promise<{ info: DocumentInfo; image: File | 
     let text = "";
     let images = 0;
     let multiColumn = false;
-    let image: File | null = null;
+    let image = "";
+    let picture: Blob | null = null;
     for (let n = 1; n <= Math.min(pdf.numPages, 10); n++) {
       const page = await pdf.getPage(n);
       const content = await page.getTextContent();
@@ -91,13 +103,15 @@ async function readPdf(file: File): Promise<{ info: DocumentInfo; image: File | 
         canvas.width = viewport.width;
         canvas.height = viewport.height;
         await page.render({ canvas, viewport }).promise;
-        const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
-        if (blob)
-          image = new File([blob], file.name.replace(/\.pdf$/i, "") + ".png", { type: "image/png" });
+        picture = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+        image = shrink(canvas);
       }
     }
     const scanned = text.replace(/\s/g, "").length < 100;
-    if (scanned && image) text = (await puter().ai.img2txt(image)) || text;
+    if (scanned && picture) {
+      const { readImage } = await import("./ocr");
+      text = (await readImage(picture)) || text;
+    }
     return {
       info: { kind: "pdf", text: text.trim(), pages: pdf.numPages, multiColumn, images, tables: 0, scanned },
       image,
@@ -107,7 +121,7 @@ async function readPdf(file: File): Promise<{ info: DocumentInfo; image: File | 
   }
 }
 
-async function readDocx(file: File): Promise<{ info: DocumentInfo; image: null }> {
+async function readDocx(file: File): Promise<{ info: DocumentInfo; image: string }> {
   const { default: mammoth } = await import("mammoth");
   const { value: html } = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
   const dom = new DOMParser().parseFromString(html, "text/html");
@@ -125,7 +139,7 @@ async function readDocx(file: File): Promise<{ info: DocumentInfo; image: null }
       tables: dom.querySelectorAll("table").length,
       scanned: false,
     },
-    image: null,
+    image: "",
   };
 }
 

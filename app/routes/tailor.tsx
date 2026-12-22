@@ -6,7 +6,7 @@ import JobInput, { emptyJob, readyJob } from "~/components/JobInput";
 import { ErrorNote, PageHeader, Steps } from "~/components/ui";
 import { parseCv, tailor } from "~/lib/ai";
 import { applyChanges, type Change } from "~/lib/cv";
-import { errorMessage } from "~/lib/puter";
+import { errorMessage } from "~/lib/errors";
 import { getAnalysis, getCv, saveCv } from "~/lib/storage";
 import type { Analysis, CvData, Job } from "~/lib/types";
 import { cn, generateUUID } from "~/lib/utils";

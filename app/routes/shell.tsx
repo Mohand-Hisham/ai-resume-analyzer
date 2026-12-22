@@ -2,7 +2,7 @@ import { FilePenLine, LayoutGrid, ScanSearch, Settings, Target } from "lucide-re
 import { useEffect } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { ErrorNote, Spinner } from "~/components/ui";
-import { useAuth } from "~/lib/puter";
+import { useAuth } from "~/lib/auth";
 import { cn } from "~/lib/utils";
 
 const NAV = [
@@ -49,7 +49,7 @@ export default function Shell() {
         {status === "signed-in" ? (
           <div className="mx-auto max-w-6xl"><Outlet /></div>
         ) : status === "unavailable" ? (
-          <ErrorNote>The storage service didn't load. Check your connection or ad blocker, then refresh.</ErrorNote>
+          <ErrorNote>Accounts aren't available right now. Refresh the page or try again later.</ErrorNote>
         ) : (
           <div className="grid place-items-center py-32 text-pen"><Spinner className="size-7" /></div>
         )}

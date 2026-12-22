@@ -5,8 +5,8 @@ import JobInput, { emptyJob, readyJob } from "~/components/JobInput";
 import { ErrorNote, PageHeader, Steps } from "~/components/ui";
 import { analyze } from "~/lib/ai";
 import { readDocument } from "~/lib/document";
-import { errorMessage, puter } from "~/lib/puter";
-import { saveAnalysis } from "~/lib/storage";
+import { errorMessage } from "~/lib/errors";
+import { saveAnalysis, savePreview } from "~/lib/storage";
 import { generateUUID } from "~/lib/utils";
 
 export const meta = () => [{ title: "Check a CV | Resumind" }];
@@ -32,15 +32,13 @@ export default function Analyze() {
       setStep(1);
       const report = await analyze(info, target);
       setStep(2);
-      const uploaded = await puter().fs.upload([file]);
-      const preview = image ? await puter().fs.upload([image]) : null;
       const id = generateUUID();
+      if (image) await savePreview(id, image);
       await saveAnalysis({
         id,
         createdAt: Date.now(),
         fileName: file.name,
-        resumePath: uploaded.path,
-        imagePath: preview?.path ?? "",
+        hasPreview: !!image,
         text: info.text.slice(0, 60_000),
         job: target,
         report,
@@ -75,7 +73,10 @@ export default function Analyze() {
           </section>
         </div>
         <ErrorNote>{error}</ErrorNote>
-        <button className="btn btn-primary px-8 max-sm:w-full">Check my CV</button>
+        <div className="flex flex-wrap items-center gap-4">
+          <button className="btn btn-primary px-8 max-sm:w-full">Check my CV</button>
+          <p className="max-w-xl text-sm text-muted">The text of your CV is sent to an AI service to write the report. The text and a picture of the first page are saved in your private account.</p>
+        </div>
       </form>
     </>
   );

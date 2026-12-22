@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Everyone can reach their own records and nobody else's.
+    match /users/{uid}/{kind}/{id} {
+      allow read, delete: if request.auth.uid == uid;
+      allow create, update: if request.auth.uid == uid
+        && kind in ['reviews', 'previews', 'cvs']
+        && request.resource.data.keys().hasOnly(['value'])
+        && request.resource.data.value is string;
+    }
+  }
+}

@@ -16,17 +16,30 @@ npm run typecheck
 npm run build && npm start
 ```
 
-There are no API keys to set. Sign-in, storage and AI run through [Puter](https://puter.com) in each user's own account. Job links are read by the app's server (`/api/job`), so deploy it with a Node server, not as static files.
+## Set up
+
+Copy `.env.example` to `.env` and fill in three values. All of them are free.
+
+1. **Accounts and storage:** create a [Firebase](https://console.firebase.google.com) project on the free Spark plan. Turn on Google and Email/Password under Authentication, create a Firestore database, paste `firestore.rules` into its Rules tab and publish. Add your site's domain under Authentication > Settings > Authorized domains.
+2. **AI:** create a key at [Groq](https://console.groq.com/keys). Any service with an OpenAI-compatible API works through `AI_BASE_URL` and `AI_MODELS`.
+
+The free AI limit is shared by everyone using the site. When it's reached, the app waits or asks the visitor to try again later.
+
+Deploy with a Node server, not as static files: `/api/ai` keeps the AI key secret and `/api/job` reads job links.
 
 ## Where things are
 
 | Path | What it does |
 | --- | --- |
-| `app/lib/ai.ts` | Prompts and the list of AI models |
+| `app/lib/ai.ts` | AI features, as called by the pages |
+| `app/lib/prompts.server.ts` | Prompts |
+| `app/lib/ai-provider.server.ts` | AI service, models and token limits |
+| `app/lib/auth.ts`, `session.server.ts` | Sign-in, and checking it on the server |
+| `app/lib/storage.ts`, `firestore.rules` | Saved records, and who may read them |
 | `app/lib/ats.ts` | ATS checks and their weights |
 | `app/lib/scoring.ts` | Turns evidence into scores |
 | `app/lib/cv.ts` | CV data, layout blocks, tailoring rules |
-| `app/lib/document.ts` | Reads PDF and Word files |
+| `app/lib/document.ts` | Reads PDF and Word files (`ocr.ts` reads scans) |
 | `app/lib/export.ts` | Creates PDF and Word files |
 | `app/lib/job-parse.ts`, `job-fetch.server.ts` | Reads job links safely |
 

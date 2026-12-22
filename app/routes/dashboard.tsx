@@ -2,7 +2,7 @@ import { FilePenLine, ScanSearch, Target, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ErrorNote, PageHeader, Spinner, scoreTone } from "~/components/ui";
-import { errorMessage } from "~/lib/puter";
+import { errorMessage } from "~/lib/errors";
 import { deleteAnalysis, deleteCv, listAnalyses, listCvs } from "~/lib/storage";
 import type { Analysis, CvDoc } from "~/lib/types";
 import { cn, formatDate } from "~/lib/utils";

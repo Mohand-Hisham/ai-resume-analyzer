@@ -130,8 +130,7 @@ export interface Analysis {
   id: string;
   createdAt: number;
   fileName: string;
-  resumePath: string;
-  imagePath: string;
+  hasPreview: boolean;
   text: string;
   job: Job | null;
   report: Report | null;

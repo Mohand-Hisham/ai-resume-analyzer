@@ -4,7 +4,7 @@ import { importFile } from "~/components/CvSource";
 import FilePicker from "~/components/FilePicker";
 import { ErrorNote, PageHeader, Spinner } from "~/components/ui";
 import { emptyCv, newExperience } from "~/lib/cv";
-import { errorMessage } from "~/lib/puter";
+import { errorMessage } from "~/lib/errors";
 import { saveCv } from "~/lib/storage";
 import { generateUUID } from "~/lib/utils";
 

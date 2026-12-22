@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ErrorNote, PageHeader, ScoreBar, Spinner, StatusIcon, scoreTone } from "~/components/ui";
 import { parseCv } from "~/lib/ai";
-import { errorMessage, puter } from "~/lib/puter";
-import { getAnalysis, saveCv } from "~/lib/storage";
+import { errorMessage } from "~/lib/errors";
+import { getAnalysis, getPreview, saveCv } from "~/lib/storage";
 import type { Analysis } from "~/lib/types";
 import { cn, generateUUID } from "~/lib/utils";
 
@@ -26,7 +26,6 @@ export default function ResumeReport() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    let url = "";
     let live = true;
     setA(undefined);
     setImage("");
@@ -34,11 +33,9 @@ export default function ResumeReport() {
       .then(async (found) => {
         if (!live) return;
         setA(found);
-        if (!found?.imagePath) return;
-        const blob = await puter().fs.read(found.imagePath).catch(() => null);
-        if (!live || !blob) return;
-        url = URL.createObjectURL(blob);
-        setImage(url);
+        if (!found?.hasPreview) return;
+        const picture = await getPreview(id).catch(() => "");
+        if (live) setImage(picture);
       })
       .catch((e) => {
         if (!live) return;
@@ -47,7 +44,6 @@ export default function ResumeReport() {
       });
     return () => {
       live = false;
-      if (url) URL.revokeObjectURL(url);
     };
   }, [id]);
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { atsScore, checkCv, checkDocument, findSections } from "~/lib/ats";
 import { applyChanges, diffTailored, toCvData, toPlainText } from "~/lib/cv";
 import { isMultiColumn, type Segment } from "~/lib/document";
-import { parseJson } from "~/lib/ai";
+import { parseJson } from "~/lib/ai-provider.server";
 import { buildReport } from "~/lib/scoring";
 import { readAnalysis } from "~/lib/storage";
 import { hasTerm, isGrounded } from "~/lib/text";
@@ -113,8 +113,7 @@ it("reads JSON wrapped in prose", () => {
 it("makes a full CV from partial data", () => {
   expect(toCvData({ skills: [{ items: ["a", null, 3] }], experience: "x" })).toMatchObject({ skills: [{ items: ["a", "3"] }], experience: [], contact: { email: "" } });
 });
-it("opens reviews saved by the previous version", () => {
-  const a = readAnalysis(JSON.stringify({ id: "1", companyName: "Acme", resumePath: "/u/cv.pdf", feedback: { overallScore: 71, ATS: { score: 60, tips: [{ type: "improve", tip: "Fix" }, { type: "good", tip: "Nice" }] } } }));
-  expect(a).toMatchObject({ fileName: "cv.pdf", job: { company: "Acme" }, report: { scores: { overall: 71 }, strengths: ["Nice"], findings: [{ title: "Fix" }] } });
-  expect(readAnalysis(JSON.stringify({ id: "2", feedback: "" }))?.report).toBeNull();
+it("skips records that are damaged or unfinished", () => {
+  expect(readAnalysis('{"id":"1","report":{"verdict":"ok"}}')?.id).toBe("1");
+  for (const bad of ["", "{", "null", '{"id":"1"}', undefined]) expect(readAnalysis(bad)).toBeNull();
 });

@@ -2,7 +2,7 @@ import { Link2 } from "lucide-react";
 import { useId, useState } from "react";
 import { cleanJob } from "~/lib/ai";
 import type { FetchedJob } from "~/lib/job-parse";
-import { errorMessage } from "~/lib/puter";
+import { errorMessage } from "~/lib/errors";
 import type { Job } from "~/lib/types";
 import { ErrorNote, Spinner } from "./ui";
 

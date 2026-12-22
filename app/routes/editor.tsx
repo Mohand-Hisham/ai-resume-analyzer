@@ -8,7 +8,7 @@ import { ErrorNote, PageHeader, Spinner, StatusIcon, scoreTone } from "~/compone
 import { jobKeywords, suggestSkills, writeBullets, writeSummary } from "~/lib/ai";
 import { atsScore, checkCv } from "~/lib/ats";
 import { newExperience, newProject, toPlainText } from "~/lib/cv";
-import { errorMessage } from "~/lib/puter";
+import { errorMessage } from "~/lib/errors";
 import { matchKeywords } from "~/lib/scoring";
 import { getCv, saveCv } from "~/lib/storage";
 import { normalize } from "~/lib/text";
