@@ -1,456 +1,119 @@
 import { create } from "zustand";
 
-declare global {
-  interface Window {
-    puter: {
-      auth: {
-        getUser: () => Promise<PuterUser>;
-        isSignedIn: () => Promise<boolean>;
-        signIn: () => Promise<void>;
-        signOut: () => Promise<void>;
-      };
-      fs: {
-        write: (
-          path: string,
-          data: string | File | Blob
-        ) => Promise<File | undefined>;
-        read: (path: string) => Promise<Blob>;
-        upload: (file: File[] | Blob[]) => Promise<FSItem>;
-        delete: (path: string) => Promise<void>;
-        readdir: (path: string) => Promise<FSItem[] | undefined>;
-      };
-      ai: {
-        chat: (
-          prompt: string | ChatMessage[],
-          imageURL?: string | PuterChatOptions,
-          testMode?: boolean,
-          options?: PuterChatOptions
-        ) => Promise<Object>;
-        img2txt: (
-          image: string | File | Blob,
-          testMode?: boolean
-        ) => Promise<string>;
-      };
-      kv: {
-        get: (key: string) => Promise<string | null>;
-        set: (key: string, value: string) => Promise<boolean>;
-        delete: (key: string) => Promise<boolean>;
-        list: (pattern: string, returnValues?: boolean) => Promise<string[]>;
-        flush: () => Promise<boolean>;
-      };
-    };
-  }
+export interface PuterUser {
+  uuid: string;
+  username: string;
 }
-
-interface PuterStore {
-  isLoading: boolean;
-  error: string | null;
-  puterReady: boolean;
+export interface FSItem {
+  id: string;
+  name: string;
+  path: string;
+  is_dir: boolean;
+}
+export interface PuterApi {
   auth: {
-    user: PuterUser | null;
-    isAuthenticated: boolean;
-    signIn: () => Promise<void>;
-    signOut: () => Promise<void>;
-    refreshUser: () => Promise<void>;
-    checkAuthStatus: () => Promise<boolean>;
-    getUser: () => PuterUser | null;
+    getUser: () => Promise<PuterUser>;
+    isSignedIn: () => boolean | Promise<boolean>;
+    signIn: () => Promise<unknown>;
+    signOut: () => unknown;
   };
   fs: {
-    write: (
-      path: string,
-      data: string | File | Blob
-    ) => Promise<File | undefined>;
-    read: (path: string) => Promise<Blob | undefined>;
-    upload: (file: File[] | Blob[]) => Promise<FSItem | undefined>;
+    read: (path: string) => Promise<Blob>;
+    upload: (files: File[] | Blob[]) => Promise<FSItem>;
     delete: (path: string) => Promise<void>;
-    readDir: (path: string) => Promise<FSItem[] | undefined>;
   };
   ai: {
     chat: (
-      prompt: string | ChatMessage[],
-      imageURL?: string | PuterChatOptions,
-      testMode?: boolean,
-      options?: PuterChatOptions
-    ) => Promise<AIResponse | undefined>;
-    feedback: (
-      path: string,
-      message: string
-    ) => Promise<AIResponse | undefined>;
-    img2txt: (
-      image: string | File | Blob,
-      testMode?: boolean
-    ) => Promise<string | undefined>;
+      messages: { role: string; content: string }[],
+      options: { model?: string; max_tokens?: number; normalize?: boolean }
+    ) => Promise<{
+      message?: { content?: string | { type?: string; text?: string }[] };
+      finish_reason?: string;
+    }>;
+    img2txt: (image: File | Blob) => Promise<string>;
   };
   kv: {
-    get: (key: string) => Promise<string | null | undefined>;
-    set: (key: string, value: string) => Promise<boolean | undefined>;
-    delete: (key: string) => Promise<boolean | undefined>;
+    get: (key: string) => Promise<unknown>;
+    set: (key: string, value: string) => Promise<boolean>;
+    del: (key: string) => Promise<boolean>;
     list: (
       pattern: string,
-      returnValues?: boolean
-    ) => Promise<string[] | KVItem[] | undefined>;
-    flush: () => Promise<boolean | undefined>;
+      returnValues: true
+    ) => Promise<{ key: string; value: unknown }[]>;
   };
-
-  init: () => void;
-  clearError: () => void;
 }
 
-const getPuter = (): typeof window.puter | null =>
-  typeof window !== "undefined" && window.puter ? window.puter : null;
+declare global {
+  interface Window {
+    puter?: PuterApi;
+  }
+}
 
-export const usePuterStore = create<PuterStore>((set, get) => {
-  const setError = (msg: string) => {
-    set({
-      error: msg,
-      isLoading: false,
-      auth: {
-        user: null,
-        isAuthenticated: false,
-        signIn: get().auth.signIn,
-        signOut: get().auth.signOut,
-        refreshUser: get().auth.refreshUser,
-        checkAuthStatus: get().auth.checkAuthStatus,
-        getUser: get().auth.getUser,
-      },
-    });
-  };
+export function puter(): PuterApi {
+  if (typeof window === "undefined" || !window.puter)
+    throw new Error("The storage service hasn't loaded. Refresh the page.");
+  return window.puter;
+}
 
-  const checkAuthStatus = async (): Promise<boolean> => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return false;
-    }
+/** Puter rejects with plain objects as often as with Errors. */
+export function errorMessage(err: unknown): string {
+  if (typeof err === "string") return err;
+  const e = err as { message?: unknown; error?: { message?: unknown } | string } | null;
+  const m =
+    e?.message ?? (typeof e?.error === "string" ? e.error : e?.error?.message);
+  return typeof m === "string" && m ? m : "Something went wrong. Please try again.";
+}
 
-    set({ isLoading: true, error: null });
+interface AuthStore {
+  status: "loading" | "signed-in" | "signed-out" | "unavailable";
+  user: PuterUser | null;
+  error: string | null;
+  init: () => void;
+  signIn: () => Promise<void>;
+  signOut: () => Promise<void>;
+}
 
+export const useAuth = create<AuthStore>((set) => {
+  let started = false;
+  const refresh = async () => {
     try {
-      const isSignedIn = await puter.auth.isSignedIn();
-      if (isSignedIn) {
-        const user = await puter.auth.getUser();
-        set({
-          auth: {
-            user,
-            isAuthenticated: true,
-            signIn: get().auth.signIn,
-            signOut: get().auth.signOut,
-            refreshUser: get().auth.refreshUser,
-            checkAuthStatus: get().auth.checkAuthStatus,
-            getUser: () => user,
-          },
-          isLoading: false,
-        });
-        return true;
-      } else {
-        set({
-          auth: {
-            user: null,
-            isAuthenticated: false,
-            signIn: get().auth.signIn,
-            signOut: get().auth.signOut,
-            refreshUser: get().auth.refreshUser,
-            checkAuthStatus: get().auth.checkAuthStatus,
-            getUser: () => null,
-          },
-          isLoading: false,
-        });
-        return false;
-      }
+      if (await puter().auth.isSignedIn())
+        set({ status: "signed-in", user: await puter().auth.getUser() });
+      else set({ status: "signed-out", user: null });
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Failed to check auth status";
-      setError(msg);
-      return false;
+      set({ status: "signed-out", user: null, error: errorMessage(err) });
     }
   };
-
-  const signIn = async (): Promise<void> => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-
-    set({ isLoading: true, error: null });
-
-    try {
-      await puter.auth.signIn();
-      await checkAuthStatus();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Sign in failed";
-      setError(msg);
-    }
-  };
-
-  const signOut = async (): Promise<void> => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-
-    set({ isLoading: true, error: null });
-
-    try {
-      await puter.auth.signOut();
-      set({
-        auth: {
-          user: null,
-          isAuthenticated: false,
-          signIn: get().auth.signIn,
-          signOut: get().auth.signOut,
-          refreshUser: get().auth.refreshUser,
-          checkAuthStatus: get().auth.checkAuthStatus,
-          getUser: () => null,
-        },
-        isLoading: false,
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Sign out failed";
-      setError(msg);
-    }
-  };
-
-  const refreshUser = async (): Promise<void> => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-
-    set({ isLoading: true, error: null });
-
-    try {
-      const user = await puter.auth.getUser();
-      set({
-        auth: {
-          user,
-          isAuthenticated: true,
-          signIn: get().auth.signIn,
-          signOut: get().auth.signOut,
-          refreshUser: get().auth.refreshUser,
-          checkAuthStatus: get().auth.checkAuthStatus,
-          getUser: () => user,
-        },
-        isLoading: false,
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to refresh user";
-      setError(msg);
-    }
-  };
-
-  const init = (): void => {
-    const puter = getPuter();
-    if (puter) {
-      set({ puterReady: true });
-      checkAuthStatus();
-      return;
-    }
-
-    const interval = setInterval(() => {
-      if (getPuter()) {
-        clearInterval(interval);
-        set({ puterReady: true });
-        checkAuthStatus();
-      }
-    }, 100);
-
-    setTimeout(() => {
-      clearInterval(interval);
-      if (!getPuter()) {
-        setError("Puter.js failed to load within 10 seconds");
-      }
-    }, 10000);
-  };
-
-  const write = async (path: string, data: string | File | Blob) => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-    return puter.fs.write(path, data);
-  };
-
-  const readDir = async (path: string) => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-    return puter.fs.readdir(path);
-  };
-
-  const readFile = async (path: string) => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-    return puter.fs.read(path);
-  };
-
-  const upload = async (files: File[] | Blob[]) => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-    return puter.fs.upload(files);
-  };
-
-  const deleteFile = async (path: string) => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-    return puter.fs.delete(path);
-  };
-
-  const chat = async (
-    prompt: string | ChatMessage[],
-    imageURL?: string | PuterChatOptions,
-    testMode?: boolean,
-    options?: PuterChatOptions
-  ) => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-    // return puter.ai.chat(prompt, imageURL, testMode, options);
-    return puter.ai.chat(prompt, imageURL, testMode, options) as Promise<
-      AIResponse | undefined
-    >;
-  };
-
-  const feedback = async (path: string, message: string) => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-
-    return puter.ai.chat(
-      [
-        {
-          role: "user",
-          content: [
-            {
-              type: "file",
-              puter_path: path,
-            },
-            {
-              type: "text",
-              text: message,
-            },
-          ],
-        },
-      ],
-      { model: "claude-3-7-sonnet" }
-    ) as Promise<AIResponse | undefined>;
-  };
-
-  const img2txt = async (image: string | File | Blob, testMode?: boolean) => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-    return puter.ai.img2txt(image, testMode);
-  };
-
-  const getKV = async (key: string) => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-    return puter.kv.get(key);
-  };
-
-  const setKV = async (key: string, value: string) => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-    return puter.kv.set(key, value);
-  };
-
-  const deleteKV = async (key: string) => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-    return puter.kv.delete(key);
-  };
-
-  const listKV = async (pattern: string, returnValues?: boolean) => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-    if (returnValues === undefined) {
-      returnValues = false;
-    }
-    return puter.kv.list(pattern, returnValues);
-  };
-
-  const flushKV = async () => {
-    const puter = getPuter();
-    if (!puter) {
-      setError("Puter.js not available");
-      return;
-    }
-    return puter.kv.flush();
-  };
-
   return {
-    isLoading: true,
+    status: "loading",
+    user: null,
     error: null,
-    puterReady: false,
-    auth: {
-      user: null,
-      isAuthenticated: false,
-      signIn,
-      signOut,
-      refreshUser,
-      checkAuthStatus,
-      getUser: () => get().auth.user,
+    init: () => {
+      if (started) return;
+      started = true;
+      const begin = Date.now();
+      const poll = () => {
+        if (window.puter) void refresh();
+        else if (Date.now() - begin > 10_000) set({ status: "unavailable" });
+        else setTimeout(poll, 100);
+      };
+      poll();
     },
-    fs: {
-      write: (path: string, data: string | File | Blob) => write(path, data),
-      read: (path: string) => readFile(path),
-      readDir: (path: string) => readDir(path),
-      upload: (files: File[] | Blob[]) => upload(files),
-      delete: (path: string) => deleteFile(path),
+    signIn: async () => {
+      set({ error: null });
+      try {
+        await puter().auth.signIn();
+        await refresh();
+      } catch (err) {
+        set({ error: errorMessage(err) });
+      }
     },
-    ai: {
-      chat: (
-        prompt: string | ChatMessage[],
-        imageURL?: string | PuterChatOptions,
-        testMode?: boolean,
-        options?: PuterChatOptions
-      ) => chat(prompt, imageURL, testMode, options),
-      feedback: (path: string, message: string) => feedback(path, message),
-      img2txt: (image: string | File | Blob, testMode?: boolean) =>
-        img2txt(image, testMode),
+    signOut: async () => {
+      try {
+        await puter().auth.signOut();
+      } finally {
+        set({ status: "signed-out", user: null });
+      }
     },
-    kv: {
-      get: (key: string) => getKV(key),
-      set: (key: string, value: string) => setKV(key, value),
-      delete: (key: string) => deleteKV(key),
-      list: (pattern: string, returnValues?: boolean) =>
-        listKV(pattern, returnValues),
-      flush: () => flushKV(),
-    },
-    init,
-    clearError: () => set({ error: null }),
   };
 });

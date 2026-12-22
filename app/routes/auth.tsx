@@ -1,53 +1,48 @@
-import { usePuterStore } from "~/lib/puter";
-import { useEffect } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { ErrorNote, Spinner } from "~/components/ui";
+import { useAuth } from "~/lib/puter";
 
-export const meta = () => [
-  { title: "Resumind | Auth" },
-  { name: "description", content: "Log into your account" },
-];
+export const meta = () => [{ title: "Sign in | Resumind" }];
 
-const Auth = () => {
-  const { isLoading, auth } = usePuterStore();
-  const location = useLocation();
-  const next = location.search.split("next=")[1];
+export default function Auth() {
+  const { status, error, signIn } = useAuth();
+  const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const wanted = params.get("next") ?? "";
+  // Only follow paths inside this app.
+  const next = /^\/(?![/\\])/.test(wanted) ? wanted : "/dashboard";
 
   useEffect(() => {
-    if (auth.isAuthenticated) navigate(next);
-  }, [auth.isAuthenticated, next]);
+    if (status === "signed-in") navigate(next, { replace: true });
+  }, [status, next, navigate]);
 
   return (
-    <main className="bg-[url('/images/bg-auth.svg')] bg-cover min-h-screen flex items-center justify-center">
-      <div className="gradient-border shadow-lg">
-        <section className="flex flex-col gap-8 bg-white rounded-2xl p-10">
-          <div className="flex flex-col items-center gap-2 text-center">
-            <h1>Welcome</h1>
-            <h2>Log In to Continue Your Job Journey</h2>
-          </div>
-          <div>
-            {isLoading ? (
-              <button className="auth-button animate-pulse">
-                <p>Signing you in...</p>
-              </button>
-            ) : (
-              <>
-                {auth.isAuthenticated ? (
-                  <button className="auth-button" onClick={auth.signOut}>
-                    <p>Log Out</p>
-                  </button>
-                ) : (
-                  <button className="auth-button" onClick={auth.signIn}>
-                    <p>Log In</p>
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-        </section>
+    <main className="grid min-h-dvh place-items-center bg-pen px-5">
+      <div className="w-full max-w-md rounded-2xl bg-white p-8">
+        <Link to="/" className="text-lg font-bold"><span className="marker">Resumind</span></Link>
+        <h1 className="mt-8 text-3xl font-bold tracking-tight">Sign in to continue</h1>
+        <p className="mt-2 text-muted">
+          Resumind uses a free Puter account to store your CVs and run the AI. Your files stay in your own account.
+        </p>
+        <div className="mt-6 space-y-3">
+          <button
+            className="btn btn-primary w-full"
+            disabled={status !== "signed-out" || busy}
+            onClick={async () => {
+              setBusy(true);
+              await signIn();
+              setBusy(false);
+            }}
+          >
+            {(status === "loading" || busy) && <Spinner />} Continue with Puter
+          </button>
+          <ErrorNote>
+            {status === "unavailable" ? "The sign-in service didn't load. Check your connection or ad blocker, then refresh." : error}
+          </ErrorNote>
+        </div>
       </div>
     </main>
   );
-};
-
-export default Auth;
+}
